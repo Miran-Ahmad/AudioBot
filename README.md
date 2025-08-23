@@ -1,5 +1,9 @@
 # AudioBot – Voice-to-Voice Tutor for Kids
 
+<img width="1920" height="1080" alt="Screenshot (23)" src="https://github.com/user-attachments/assets/09e0cfd2-6e74-41da-9e6e-bb12618b5a77" />
+
+<img width="1920" height="1080" alt="Screenshot (24)" src="https://github.com/user-attachments/assets/9628afc3-3e2e-4618-81d4-868d0e90d7d4" />
+
 ## Introduction
 
 AudioBot is an interactive voice-to-voice AI tutor designed to help kids learn through natural conversations.
@@ -96,3 +100,4 @@ npm run dev
 ## Future Improvements
 
 Roleplay mode
+
