@@ -1,12 +1,10 @@
-// server.js
-import express, { response } from "express";
+import express from "express";
 import multer from "multer";
 import fs from "fs";
 import "dotenv/config";
-import { ElevenLabsClient, play } from "@elevenlabs/elevenlabs-js";
+import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { GoogleGenAI } from "@google/genai";
 import cors from "cors";
-
 
 const app = express();
 const upload = multer({ dest: "uploads/" });
@@ -27,64 +25,96 @@ const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
 });
 
-app.post("/transcribe", upload.single("audio"), async (req, res) => {
+// 🟢 Main endpoint
+app.post("/transcribe", upload.single("audio"), async (req, res, next) => {
+  let filePath;
   try {
-    const filePath = req.file.path;
+    if (!req.file) {
+      return res.status(400).json({ error: "No audio file uploaded" });
+    }
 
-    // Convert file to Blob
+    filePath = req.file.path;
     const fileBuffer = fs.readFileSync(filePath);
     const audioBlob = new Blob([fileBuffer], { type: "audio/mp3" });
 
-    // 1. Transcribe with ElevenLabs
-    const transcription = await elevenlabs.speechToText.convert({
-      file: audioBlob,
-      modelId: "scribe_v1",
-      languageCode: "eng",
-      diarize: true,
-    });
-
-    // Delete temp file
-    fs.unlinkSync(filePath);
-
-    const userText = transcription.text;
-
-    // 2️. Send to Gemini
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: `You are a kind tutor for children. The student just said: '${userText}'. Reply with a short, simple, and encouraging response that helps the child feel confident and engaged.`,
-    });
-
-    // console.log(response.text);
-
-    //Return both transcription + Gemini reply
-    // res.json({
-    //   Student: userText,
-    //   Bot: response.text,
-    // });
-
-    const botText = response.text;
-
-    // 3. Convert tts and play audio
-    const audio = await elevenlabs.textToSpeech.stream("Xb7hH8MSUJpSbSDYk0k2", {
-      text: `${botText}`,
-      modelId: "eleven_multilingual_v2",
-      outputFormat: "mp3_44100_128",
-    });
-
-    // await play(audio);
-
-    res.setHeader("Content-Type", "audio/mpeg");
-
-    for await (const chunk of audio) {
-      res.write(chunk); // send chunks as they arrive
+    // 1. Transcribe
+    let transcription;
+    try {
+      transcription = await elevenlabs.speechToText.convert({
+        file: audioBlob,
+        modelId: "scribe_v1",
+        languageCode: "eng",
+        diarize: true,
+      });
+    } catch (err) {
+      throw new Error("Transcription failed: " + err.message);
     }
-    res.end();
 
+    const userText = transcription.text || "";
+
+    // 2. Gemini AI reply
+    let botText;
+    try {
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: `You are a kind tutor for children. The student just said: '${userText}'. Reply with a short, simple, and encouraging response.`,
+      });
+      botText = response.text || "I couldn’t understand that. Can you try again?";
+    } catch (err) {
+      throw new Error("Gemini response failed: " + err.message);
+    }
+
+    // 3. TTS
+    try {
+      const audio = await elevenlabs.textToSpeech.stream("Xb7hH8MSUJpSbSDYk0k2", {
+        text: botText,
+        modelId: "eleven_multilingual_v2",
+        outputFormat: "mp3_44100_128",
+      });
+
+      res.setHeader("Content-Type", "audio/mpeg");
+
+      for await (const chunk of audio) {
+        res.write(chunk);
+      }
+      res.end();
+    } catch (err) {
+      throw new Error("TTS failed: " + err.message);
+    }
 
   } catch (err) {
-    console.error("Transcription or Gemini call failed:", err);
-    res.status(500).json({ error: err.message });
+    next(err); // pass to error middleware
+  } finally {
+    // ✅ Always clean up temp file
+    if (filePath && fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
   }
+});
+
+// Health Check
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", uptime: process.uptime() });
+});
+
+// Global error handler
+app.use((err, req, res, next) => {
+  console.error("Unhandled error:", err);
+  if (!res.headersSent) {
+    res.status(500).json({
+      error: "Internal Server Error",
+      details: err.message
+    });
+  }
+});
+
+// Process-level crash protection
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught Exception:", err);
+});
+
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled Rejection:", reason);
 });
 
 app.listen(5000, () => console.log("Server running on http://localhost:5000"));
