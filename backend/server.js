@@ -10,11 +10,12 @@ const app = express();
 const upload = multer({ dest: "uploads/" });
 
 // ✅ Enable CORS only for localhost:5173
-app.use(cors({
-  origin: "http://localhost:5173",
-  methods: ["GET", "POST"],
-  allowedHeaders: ["Content-Type", "Authorization"]
-}));
+app.use(cors());
+// {
+//   origin: "http://localhost:5173",
+//   methods: ["GET", "POST"],
+//   allowedHeaders: ["Content-Type", "Authorization"]
+// }
 
 // Clients
 const elevenlabs = new ElevenLabsClient({

@@ -38,7 +38,7 @@ export default function Recorder() {
       formData.append("audio", audioBlob, "recording.webm");
 
       try {
-        const response = await fetch("http://localhost:5000/transcribe", {
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/transcribe`, {
           method: "POST",
           body: formData,
         });

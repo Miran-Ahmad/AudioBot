@@ -63,20 +63,25 @@ git clone https://github.com/your-username/audiobot.git
 cd audiobot
 ```
 
-3. Install dependencies
+2. Install dependencies
 ```
 npm install
 ```
 
-5. Set up environment variables
+3. Set up environment variables
 
-Create a .env file with:
+Create a .env file in the backend with:
 ```
 ELEVENLABS_API_KEY=your_api_key_here
 GOOGLE_API_KEY=your_api_key_here
 ```
 
-4. Run the backend server
+4. Create a .env in the frontend directory with:
+```
+VITE_API_URL=url_of_backend_server:port
+```
+
+5. Run the backend server
 ```
 npm run dev
 ```
